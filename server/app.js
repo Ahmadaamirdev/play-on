@@ -84,16 +84,20 @@ export async function makeApp(db, env = process.env) {
   await ensureBookingIds(db);
   // Keep outstanding legacy holds without reviving slots already released.
   const cutoff = Date.now();
+  const ensureIndex = (col, spec, opts) =>
+    col.createIndex(spec, opts).catch((e) => {
+      if (e.code !== 86) throw e;
+    });
   await Promise.all([
     days.updateMany(
       { bookings: { $elemMatch: { status: "Awaiting payment", expires: { $gt: cutoff } } } },
       { $unset: { "bookings.$[held].expires": "" }, $inc: { revision: 1 } },
       { arrayFilters: [{ "held.status": "Awaiting payment", "held.expires": { $gt: cutoff } }] },
     ),
-    users.createIndex({ email: 1 }, { unique: true }),
-    sessions.createIndex({ until: 1 }, { expireAfterSeconds: 0 }),
-    rateLimits.createIndex({ until: 1 }, { expireAfterSeconds: 0 }),
-    days.createIndex({ "bookings.owner": 1 }),
+    ensureIndex(users, { email: 1 }, { unique: true }),
+    ensureIndex(sessions, { until: 1 }, { expireAfterSeconds: 0 }),
+    ensureIndex(rateLimits, { until: 1 }, { expireAfterSeconds: 0 }),
+    ensureIndex(days, { "bookings.owner": 1 }),
     settings.updateOne(
       { _id: "rates" },
       { $setOnInsert: { Cricket: 2000, Tennis: 1600, Padel: 3000 } },
