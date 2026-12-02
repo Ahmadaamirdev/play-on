@@ -51,5 +51,7 @@ export async function ensureBookingIds(db) {
   });
   await days.createIndex({ "bookings.id": 1 }, {
     unique: true, partialFilterExpression: { "bookings.id": { $exists: true } },
+  }).catch((error) => {
+    if (error.code !== 86) throw error;
   });
 }
